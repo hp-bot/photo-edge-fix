@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="広角写真の端で顔が横に伸びてしまう現象を、立体射影への変換で自然に戻す無料ツール。写真は端末内だけで処理され、アップロードされません。" />
+<meta name="theme-color" content="#0e7a6d" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="端の伸び補正" />
+<title>写真の端の伸び補正</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f4f2; --surface:#ffffff; --surface2:#ececea; --ink:#171a1e; --muted:#5b636e; --line:#dddeda;
+    --accent:#0e7a6d; --accent-ink:#ffffff; --accent-soft:#dff2ee; --amber:#d97706; --amber-soft:#fef3c7;
+    --radius:16px; --shadow:0 8px 30px rgba(20,24,28,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#101214; --surface:#1a1d20; --surface2:#24282c; --ink:#f1f2f0; --muted:#a7adb5; --line:#30353a; --accent:#2ec4b0; --accent-ink:#06231f; --accent-soft:#123b36; --amber-soft:#3a2c10; --shadow:0 8px 30px rgba(0,0,0,.35); }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP",system-ui,sans-serif;line-height:1.75;-webkit-font-smoothing:antialiased}
+  button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+  a{color:var(--accent)}
+  .wrap{max-width:980px;margin:0 auto;padding:20px 16px 64px}
+  /* header */
+  .lead{padding:10px 2px 18px}
+  .lead h1{font-family:"Zen Kaku Gothic New",sans-serif;font-size:clamp(28px,6vw,44px);line-height:1.15;letter-spacing:.01em;margin:0 0 10px;font-weight:900}
+  .lead h1 em{font-style:normal;color:var(--accent);box-shadow:inset 0 -0.45em 0 var(--accent-soft)}
+  .lead p{margin:0;color:var(--muted);font-size:15.5px;max-width:42em}
+  .lead p strong{color:var(--ink)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .chip{font-size:12.5px;font-weight:700;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;display:inline-flex;align-items:center;gap:6px}
+  .chip i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}
+  /* tool card */
+  .tool{background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);overflow:hidden}
+  .stage{position:relative;background:#0b0d0e;min-height:280px;display:flex;align-items:center;justify-content:center}
+  .stage.empty{background:var(--surface2)}
+  #dropzone{width:100%;padding:38px 20px;text-align:center;cursor:pointer;border:0;background:transparent;color:var(--ink)}
+  #dropzone .icon{width:64px;height:64px;margin:0 auto 12px;border-radius:18px;background:var(--surface);border:1px dashed color-mix(in srgb,var(--accent) 55%, var(--line));display:grid;place-items:center;font-size:28px}
+  #dropzone b{font-size:17px;display:block}
+  #dropzone span{color:var(--muted);font-size:13.5px;display:block;margin-top:4px}
+  #dropzone .btn{margin-top:16px}
+  .btn{appearance:none;border:0;border-radius:999px;padding:10px 20px;font-weight:800;font-size:14.5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+  .btn-primary{background:var(--accent);color:var(--accent-ink)}
+  .btn-ghost{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+  .btn-dark{background:var(--ink);color:var(--bg)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .compare{position:relative;width:100%;line-height:0;user-select:none;touch-action:none;display:none}
+  .compare canvas{width:100%;height:auto;display:block}
+  .compare .afterWrap{position:absolute;inset:0;overflow:hidden}
+  .compare .afterWrap canvas{position:absolute;inset:0}
+  .handle{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);left:50%;cursor:ew-resize;z-index:3}
+  .handle::after{content:"◂ ▸";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#111;border-radius:999px;font-size:11px;line-height:1;padding:9px 8px;box-shadow:0 4px 14px rgba(0,0,0,.3);letter-spacing:1px;white-space:nowrap}
+  .tag{position:absolute;top:10px;z-index:2;font-size:11px;font-weight:800;letter-spacing:.06em;background:rgba(0,0,0,.62);color:#fff;padding:4px 9px;border-radius:999px;line-height:1.4}
+  .tag.before{left:10px}.tag.after{right:10px;background:var(--accent);color:#fff}
+  .meta{font-size:12.5px;color:var(--muted);padding:10px 16px 0;display:none;justify-content:space-between;gap:12px;flex-wrap:wrap;line-height:1.5}
+  /* controls */
+  .controls{padding:16px}
+  .controls.disabled{opacity:.45;pointer-events:none}
+  .ctl{margin-bottom:16px}
+  .ctl-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:2px}
+  .ctl-head label{font-weight:800;font-size:14.5px}
+  .ctl-head output{font-variant-numeric:tabular-nums;font-weight:900;color:var(--accent);font-size:15px}
+  .ctl p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.55}
+  input[type="range"]{width:100%;accent-color:var(--accent);height:36px;cursor:pointer;margin:0}
+  .presets{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 18px}
+  .preset{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13.5px;cursor:pointer;min-height:40px}
+  .preset.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .actions{display:flex;gap:10px;flex-wrap:wrap}
+  .actions .btn{flex:1;min-width:150px}
+  .note{font-size:12.5px;color:var(--muted);margin:12px 2px 0;line-height:1.6}
+  .status{font-size:13px;font-weight:700;color:var(--accent);min-height:1.4em;margin-top:8px}
+  /* sections */
+  section{margin-top:44px}
+  h2{font-family:"Zen Kaku Gothic New",sans-serif;font-size:clamp(21px,4.5vw,27px);line-height:1.3;margin:0 0 8px;font-weight:900}
+  .sec-lead{color:var(--muted);margin:0 0 18px;font-size:14.5px;max-width:44em}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:640px){.grid2{grid-template-columns:1fr}}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .card h3{margin:0 0 6px;font-size:16px}
+  .card p{margin:0;color:var(--muted);font-size:14px}
+  .card.bad h3{color:#b45309}
+  @media (prefers-color-scheme: dark){.card.bad h3{color:#fbbf24}}
+  .fig{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-top:14px}
+  .fig svg{width:100%;height:auto;display:block}
+  .fig figcaption{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.6}
+  /* steps */
+  .steps{display:grid;gap:10px;counter-reset:s}
+  .step{display:flex;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .step::before{counter-increment:s;content:counter(s);flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:900;display:grid;place-items:center;font-size:15px;margin-top:2px}
+  .step b{display:block;font-size:15px}
+  .step p{margin:2px 0 0;color:var(--muted);font-size:14px}
+  /* table -> cards on mobile */
+  .apps{display:grid;gap:12px}
+  .app{display:grid;grid-template-columns:1fr auto;gap:4px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;align-items:start}
+  .app h3{margin:0;font-size:16px}
+  .app .verdict{font-size:12px;font-weight:900;padding:5px 10px;border-radius:999px;white-space:nowrap;line-height:1.4}
+  .v-best{background:var(--accent-soft);color:var(--accent)}
+  .v-part{background:var(--amber-soft);color:var(--amber)}
+  .v-no{background:var(--surface2);color:var(--muted)}
+  .app p{grid-column:1/-1;margin:0;color:var(--muted);font-size:14px}
+  .app p strong{color:var(--ink)}
+  .tips{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .tips li{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px 14px 46px;position:relative;font-size:14.5px}
+  .tips li::before{content:"✓";position:absolute;left:16px;top:13px;width:20px;height:20px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:900;display:grid;place-items:center;line-height:1}
+  .tips li span{color:var(--muted);display:block;font-size:13.5px}
+  footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.7}
+  input[type="file"]{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="lead">
+    <h1>写真の端で<br>顔が<em>横に伸びる</em>のを直す</h1>
+    <p>集合写真の両端の人だけ顔が広がって見える——あれはレンズの「樽収差」ではなく、広角の<strong>引き伸ばし（ボリューム歪み）</strong>です。このページは、その補正をスマホのブラウザの中でそのままかけられます。写真は端末の外に送信されません。</p>
+    <div class="chips">
+      <span class="chip"><i></i>インストール不要</span>
+      <span class="chip"><i></i>写真はこの端末の中だけで処理</span>
+      <span class="chip"><i></i>Pixel 7 Pro の写真でもOK</span>
+    </div>
+  </div>
+
+  <!-- TOOL -->
+  <div class="tool" id="tool">
+    <div class="stage empty" id="stage">
+      <button id="dropzone" type="button" aria-label="写真を選ぶ">
+        <span class="icon" aria-hidden="true">🖼️</span>
+        <b>写真を選んで補正する</b>
+        <span>タップしてギャラリーから選ぶ／ここにドラッグ＆ドロップ（PC）</span>
+        <span class="btn btn-primary">写真を選ぶ</span>
+      </button>
+      <div class="compare" id="compare">
+        <span class="tag before">補正前</span><span class="tag after">補正後</span>
+        <canvas id="srcCanvas"></canvas>
+        <div class="afterWrap" id="afterWrap"><canvas id="dstCanvas"></canvas></div>
+        <div class="handle" id="handle" role="slider" aria-label="補正前後の比較" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0"></div>
+      </div>
+    </div>
+    <div style="padding:12px 16px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn btn-ghost" id="sampleBtn" type="button" style="border:1px solid var(--line)">サンプルで試す</button>
+      <span style="font-size:12.5px;color:var(--muted)">自分の写真がなくても、まず動きを確認できます</span>
+    </div>
+    <div class="meta" id="meta"><span id="metaName"></span><span id="metaSize"></span></div>
+
+    <div class="controls disabled" id="controls">
+      <div class="presets" role="group" aria-label="補正プリセット">
+        <button class="preset" data-strength="25" type="button">弱め</button>
+        <button class="preset active" data-strength="45" type="button">標準（24mm想定）</button>
+        <button class="preset" data-strength="65" type="button">強め</button>
+        <button class="preset" data-strength="85" type="button">超広角・端の人用</button>
+      </div>
+
+      <div class="ctl">
+        <div class="ctl-head"><label for="strength">補正の強さ</label><output id="strengthVal">45</output></div>
+        <input type="range" id="strength" min="0" max="100" value="45" step="1">
+        <p>上げるほど端の顔が中央寄りに圧縮されて自然になります。上げすぎると背景の直線が曲がり、顔も痩せて見えるので、端の人の顔幅が中央の人と揃うあたりが目安です。</p>
+      </div>
+
+      <div class="ctl">
+        <div class="ctl-head"><label for="zoom">拡大（周囲のクロップ）</label><output id="zoomVal">自動</output></div>
+        <input type="range" id="zoom" min="100" max="140" value="112" step="1">
+        <p>補正すると四隅が内側に引っ張られるため、少し拡大して切り取ります。端の人を切りたくないときは下げてください（四隅に余白が出ることがあります）。</p>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-ghost" id="resetBtn" type="button">別の写真にする</button>
+        <button class="btn btn-primary" id="downloadBtn" type="button" disabled>補正後を保存する</button>
+      </div>
+      <div class="status" id="status" aria-live="polite"></div>
+      <p class="note">保存は元の解像度（長辺最大 4000px）でJPEG出力します。プレビューは軽くするために縮小表示していますが、保存時はフル解像度で再計算します。</p>
+    </div>
+  </div>
+  <input type="file" id="fileInput" accept="image/*">
+
+  <!-- WHY -->
+  <section>
+    <h2>なぜ端の人だけ伸びるのか</h2>
+    <p class="sec-lead">スマホのメインカメラは24mm前後の広角です。まっすぐな線をまっすぐ写す「直線投影」の性質上、画面の端に写った立体物（顔や体）ほど、放射方向に引き伸ばされて写ります。レンズの欠陥ではなく、投影方式の副作用です。</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>端の伸び（このページで直せる）</h3>
+        <p>顔・体が端で横に広がる現象。直線は曲がりません。この補正は投影を「立体射影」寄りに変換し、端の立体の形を保つ代わりに、背景の直線がわずかに曲がります。</p>
+      </div>
+      <div class="card bad">
+        <h3>樽収差（別物）</h3>
+        <p>直線そのものが樽のように膨らんで曲がる現象。LightroomやSnapseedの「レンズ補正」はこちら専用です。端の顔の伸びにかけても、顔は直りません——ここが一番間違いやすいところです。</p>
+      </div>
+    </div>
+    <figure class="fig">
+      <svg viewBox="0 0 720 240" role="img" aria-label="直線投影と立体射影の違いを示す図">
+        <g font-family="sans-serif" font-size="13" font-weight="700">
+          <text x="10" y="20" fill="currentColor">補正前：直線投影（スマホの標準）</text>
+          <text x="370" y="20" fill="currentColor">補正後：立体射影寄り</text>
+        </g>
+        <g stroke="currentColor" stroke-opacity=".25" fill="none">
+          <rect x="10" y="34" width="340" height="180"/><rect x="370" y="34" width="340" height="180"/>
+        </g>
+        <g fill="none" stroke="currentColor" stroke-opacity=".35"><path d="M96 34V214M182 34V214M268 34V214M10 124H350"/><path d="M456 34V214M542 34V214M628 34V214M370 124H710"/></g>
+        <g fill="#0e7a6d">
+          <circle cx="53" cy="124" r="24"/><ellipse cx="180" cy="124" rx="26" ry="26"/><ellipse cx="310" cy="124" rx="40" ry="26"/>
+          <circle cx="413" cy="124" r="25"/><circle cx="540" cy="124" r="26"/><circle cx="667" cy="124" r="27"/>
+        </g>
+        <g font-family="sans-serif" font-size="12" fill="currentColor"><text x="28" y="232">中央：正常</text><text x="252" y="232">端：横に伸びる</text><text x="600" y="232">端でも丸い</text></g>
+      </svg>
+      <figcaption>模式図です。補正後は端の円の形が保たれますが、その代わり画面端の直線がほんの少し湾曲します。集合写真では人の形を優先するのが正解です。</figcaption>
+    </figure>
+  </section>
+
+  <!-- APPS -->
+  <section>
+    <h2>Androidアプリで直したい場合</h2>
+    <p class="sec-lead">結論から言うと、「端の顔の伸び」をワンタップで自動補正してくれる定番アプリは、Androidにはほぼありません。樽収差用の「レンズ補正」と混同されがちですが、効くのは下の2つだけです。手軽さではこのページの補正が一番近いです。</p>
+    <div class="apps">
+      <div class="app">
+        <h3>SKRWT（有料・買い切り）</h3><span class="verdict v-best">一番近い</span>
+        <p>歪み補正専用アプリ。放射状の歪曲スライダーがあるため、端の伸びも<strong>ある程度は緩みます</strong>。ただし顔専用の補正ではないので、追い込みには試行錯誤が必要です。</p>
+      </div>
+      <div class="app">
+        <h3>Photoshop Express（無料〜）</h3><span class="verdict v-part">手動なら可</span>
+        <p>「ゆがみ」ツールで、伸びた顔を指で寄せて直す方式。<strong>1人ずつなら実用的</strong>ですが、両端に人がいる集合写真だと手間がかかります。</p>
+      </div>
+      <div class="app">
+        <h3>Lightroom モバイル / Snapseed</h3><span class="verdict v-no">顔は直らない</span>
+        <p>どちらも優秀ですが、「レンズ補正」「ジオメトリ」は<strong>直線の曲がり（樽収差）用</strong>。端の顔の伸びには効きません。RAWの自動プロファイル補正も同様です。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW TO SHOOT -->
+  <section>
+    <h2>次からは、撮り方で回避するのが一番効く</h2>
+    <p class="sec-lead">伸びは「端」と「近さ」で強まります。集合写真で次の点を意識するだけで、補正いらずになることが多いです。</p>
+    <ul class="tips">
+      <li>少し離れて <b>2倍ズーム</b>で撮る<span>画角が狭くなるほど端の伸びは激減します。ディズニーなどの集合写真で特に効きます。</span></li>
+      <li>大事な人を端に置かない<span>端の席・端の列は伸びやすいので、子供や主役は中央寄りに。</span></li>
+      <li>0.5倍（超広角）は集合写真で使わない<span>超広角は伸びが最も強いです。人数が多くても、まず下がって1倍で収まるか試してください。</span></li>
+      <li>顔をカメラの中心方向に向けてもらう<span>放射方向の伸びなので、レンズに正対するほど目立ちにくくなります。</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>このページでの直し方</h2>
+    <div class="steps">
+      <div class="step"><div><b>写真を選ぶ</b><p>上の枠からギャラリーの写真を1枚選びます。端末の外には送信されません。</p></div></div>
+      <div class="step"><div><b>真ん中のバーを左右に動かして比べる</b><p>補正前／後をその場で見比べられます。端の人の顔幅に注目してください。</p></div></div>
+      <div class="step"><div><b>強さを調整して保存</b><p>端の顔が中央の人と自然に揃ったら「補正後を保存する」。写真アプリにJPEGで保存されます。</p></div></div>
+    </div>
+  </section>
+
+  <footer>
+    <p>写真はこの端末の中だけで処理されます。サーバーへのアップロードは一切ありません。</p>
+    補正の仕組み：直線投影から立体射影への変換を強さに応じてブレンドし、四隅は拡大で処理しています。風景写真など直線を優先したい写真には向きません。元の写真は上書きされません。
+  </footer>
+</div>
+
+<script>
+(function(){
+  var fileInput=document.getElementById('fileInput'), dropzone=document.getElementById('dropzone'),
+      stage=document.getElementById('stage'), compare=document.getElementById('compare'),
+      srcCanvas=document.getElementById('srcCanvas'), dstCanvas=document.getElementById('dstCanvas'),
+      afterWrap=document.getElementById('afterWrap'), handle=document.getElementById('handle'),
+      controls=document.getElementById('controls'), meta=document.getElementById('meta'),
+      metaName=document.getElementById('metaName'), metaSize=document.getElementById('metaSize'),
+      strength=document.getElementById('strength'), strengthVal=document.getElementById('strengthVal'),
+      zoom=document.getElementById('zoom'), zoomVal=document.getElementById('zoomVal'),
+      downloadBtn=document.getElementById('downloadBtn'), statusEl=document.getElementById('status');
+  var origCanvas=document.createElement('canvas'), origCtx=origCanvas.getContext('2d',{willReadFrequently:true});
+  var previewSrc=null, hasImage=false, fileName='photo', rafId=null, comparePos=50;
+
+  function setCompare(p){ comparePos=Math.max(0,Math.min(100,p)); afterWrap.style.clipPath='inset(0 0 0 '+comparePos+'%)'; handle.style.left=comparePos+'%'; handle.setAttribute('aria-valuenow',Math.round(comparePos)); }
+  // pointer drag on compare
+  var dragging=false;
+  function posFromEvent(e){ var r=compare.getBoundingClientRect(); var x=(e.touches?e.touches[0].clientX:e.clientX); return (x-r.left)/r.width*100; }
+  compare.addEventListener('pointerdown',function(e){dragging=true;compare.setPointerCapture(e.pointerId);setCompare(posFromEvent(e));});
+  compare.addEventListener('pointermove',function(e){if(dragging)setCompare(posFromEvent(e));});
+  compare.addEventListener('pointerup',function(){dragging=false;});
+  handle.addEventListener('keydown',function(e){ if(e.key==='ArrowLeft')setCompare(comparePos-4); if(e.key==='ArrowRight')setCompare(comparePos+4); });
+
+  function samplePx(sd,w,h,x,y,od,idx){
+    if(x<0)x=0; if(y<0)y=0; if(x>w-1)x=w-1; if(y>h-1)y=h-1;
+    var x0=x|0, y0=y|0, x1=x0+1<w?x0+1:w-1, y1=y0+1<h?y0+1:h-1, fx=x-x0, fy=y-y0, gx=1-fx, gy=1-fy;
+    var i00=(y0*w+x0)*4, i10=(y0*w+x1)*4, i01=(y1*w+x0)*4, i11=(y1*w+x1)*4;
+    for(var c=0;c<3;c++){
+      od[idx+c]=(sd[i00+c]*gx+sd[i10+c]*fx)*gy+(sd[i01+c]*gx+sd[i11+c]*fx)*fy;
+    }
+    od[idx+3]=255;
+  }
+
+  // Core warp: dst (stereographic-blend) -> src (rectilinear)
+  // r_src = r / (1 - (r/(2f))^2)  closed form of f*tan(2*atan(r/2f))
+  function warp(srcCvs, outCvs, t, zoomF){
+    var w=srcCvs.width, h=srcCvs.height;
+    outCvs.width=w; outCvs.height=h;
+    var sctx=srcCvs.getContext('2d',{willReadFrequently:true});
+    var srcData=sctx.getImageData(0,0,w,h), sd=srcData.data;
+    var octx=outCvs.getContext('2d');
+    var out=octx.createImageData(w,h), od=out.data;
+    var cx=w/2, cy=h/2, f=Math.min(w,h)*0.95, twoF=2*f;
+    for(var y=0;y<h;y++){
+      for(var x=0;x<w;x++){
+        var dx=(x-cx)/zoomF, dy=(y-cy)/zoomF, r=Math.sqrt(dx*dx+dy*dy), sx, sy;
+        if(r<0.001||t===0){ sx=cx+dx; sy=cy+dy; }
+        else{
+          var u=r/twoF, denom=1-u*u; if(denom<0.08)denom=0.08;
+          var rStereo=r/denom, rFinal=r+(rStereo-r)*t, scale=rFinal/r;
+          sx=cx+dx*scale; sy=cy+dy*scale;
+        }
+        var idx=(y*w+x)*4;
+        if(sx<0||sy<0||sx>w-1||sy>h-1){ od[idx]=11; od[idx+1]=13; od[idx+2]=14; od[idx+3]=255; continue; }
+        samplePx(sd,w,h,sx,sy,od,idx);
+      }
+    }
+    octx.putImageData(out,0,0);
+  }
+
+  function scheduleRender(){ if(rafId)return; rafId=requestAnimationFrame(function(){rafId=null;render();}); }
+  function currentZoom(){ return parseInt(zoom.value,10)/100; }
+  function render(){
+    if(!hasImage)return;
+    var t=parseInt(strength.value,10)/100;
+    warp(previewSrc, dstCanvas, t, currentZoom());
+    // src preview
+    srcCanvas.width=previewSrc.width; srcCanvas.height=previewSrc.height;
+    srcCanvas.getContext('2d').drawImage(previewSrc,0,0);
+    setCompare(comparePos);
+  }
+
+  function loadFromCanvas(cvs, name, sizeLabel){
+    origCanvas.width=cvs.width; origCanvas.height=cvs.height; origCtx.drawImage(cvs,0,0);
+    // preview: max 1280 long edge
+    var scale=Math.min(1, 1280/Math.max(cvs.width,cvs.height));
+    previewSrc=document.createElement('canvas');
+    previewSrc.width=Math.round(cvs.width*scale); previewSrc.height=Math.round(cvs.height*scale);
+    previewSrc.getContext('2d').drawImage(cvs,0,0,previewSrc.width,previewSrc.height);
+    hasImage=true; fileName=name||'photo';
+    dropzone.style.display='none'; compare.style.display='block'; stage.classList.remove('empty');
+    controls.classList.remove('disabled'); downloadBtn.disabled=false;
+    meta.style.display='flex'; metaName.textContent=fileName; metaSize.textContent=sizeLabel||(cvs.width+' × '+cvs.height+' px');
+    setCompare(55); render(); statusEl.textContent='補正をかけました。バーを動かして見比べてください。';
+  }
+
+  function handleFile(file){
+    if(!file||!/^image\//.test(file.type))return;
+    statusEl.textContent='読み込み中…';
+    var url=URL.createObjectURL(file);
+    if(window.createImageBitmap){
+      createImageBitmap(file,{imageOrientation:'from-image'}).then(function(bmp){
+        var c=document.createElement('canvas'); c.width=bmp.width; c.height=bmp.height; c.getContext('2d').drawImage(bmp,0,0);
+        loadFromCanvas(c, file.name); URL.revokeObjectURL(url);
+      }).catch(function(){ loadViaImg(url,file.name); });
+    } else loadViaImg(url,file.name);
+  }
+  function loadViaImg(url,name){ var img=new Image(); img.onload=function(){ var c=document.createElement('canvas'); c.width=img.naturalWidth; c.height=img.naturalHeight; c.getContext('2d').drawImage(img,0,0); loadFromCanvas(c,name); }; img.src=url; }
+
+  dropzone.addEventListener('click',function(){ fileInput.click(); });
+  fileInput.addEventListener('change',function(){ if(fileInput.files[0])handleFile(fileInput.files[0]); fileInput.value=''; });
+  stage.addEventListener('dragover',function(e){e.preventDefault();});
+  stage.addEventListener('drop',function(e){e.preventDefault(); if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);});
+  document.getElementById('resetBtn').addEventListener('click',function(){ fileInput.click(); });
+
+  strength.addEventListener('input',function(){ strengthVal.textContent=strength.value; document.querySelectorAll('.preset').forEach(function(b){b.classList.toggle('active',b.dataset.strength===strength.value);}); scheduleRender(); });
+  zoom.addEventListener('input',function(){ zoomVal.textContent=zoom.value+'%'; scheduleRender(); });
+  document.querySelectorAll('.preset').forEach(function(b){ b.addEventListener('click',function(){ strength.value=b.dataset.strength; strengthVal.textContent=b.dataset.strength; zoom.value=Math.round(100+parseInt(b.dataset.strength,10)*0.27); zoomVal.textContent=zoom.value+'%'; document.querySelectorAll('.preset').forEach(function(x){x.classList.toggle('active',x===b);}); scheduleRender(); }); });
+
+  // Sample: room-like grid + 5 faces, edge faces drawn as wide ellipses (stretched)
+  document.getElementById('sampleBtn').addEventListener('click',function(){
+    var c=document.createElement('canvas'); c.width=1280; c.height=800; var g=c.getContext('2d');
+    g.fillStyle='#dfe7ea'; g.fillRect(0,0,1280,800); g.fillStyle='#b9c8ce'; g.fillRect(0,520,1280,280);
+    g.strokeStyle='rgba(30,40,45,.35)'; g.lineWidth=2;
+    for(var i=0;i<=8;i++){ g.beginPath(); g.moveTo(i*160,0); g.lineTo(i*160,800); g.stroke(); }
+    for(var j=0;j<=5;j++){ g.beginPath(); g.moveTo(0,j*160); g.lineTo(1280,j*160); g.stroke(); }
+    var xs=[110,360,640,920,1170], labels=['端','',  '中央','', '端'];
+    xs.forEach(function(x,i){
+      var stretch=[1.55,1.18,1,1.18,1.55][i];
+      g.fillStyle='#f2c9a0'; g.beginPath(); g.ellipse(x,360,52*stretch,66,0,0,Math.PI*2); g.fill();
+      g.fillStyle='#2b2b2b'; g.beginPath(); g.ellipse(x-18*stretch,345,5,7,0,0,Math.PI*2); g.ellipse(x+18*stretch,345,5,7,0,0,Math.PI*2); g.fill();
+      g.strokeStyle='#2b2b2b'; g.lineWidth=3; g.beginPath(); g.arc(x,378,16*stretch,0.15*Math.PI,0.85*Math.PI); g.stroke();
+      g.fillStyle='#3f6d8e'; g.fillRect(x-46*stretch,430,92*stretch,150);
+      if(labels[i]){ g.fillStyle='#111'; g.font='700 22px sans-serif'; g.textAlign='center'; g.fillText(labels[i],x,660); }
+    });
+    g.fillStyle='#111'; g.font='700 24px sans-serif'; g.textAlign='center'; g.fillText('サンプル：端の顔ほど横に伸びています',640,60);
+    loadFromCanvas(c,'サンプル画像','1280 × 800 px（模式図）');
+  });
+
+  downloadBtn.addEventListener('click',function(){
+    if(!hasImage)return; downloadBtn.disabled=true; statusEl.textContent='フル解像度で計算中…少しお待ちください。';
+    setTimeout(function(){
+      var scale=Math.min(1, 4000/Math.max(origCanvas.width,origCanvas.height));
+      var full=document.createElement('canvas'); full.width=Math.round(origCanvas.width*scale); full.height=Math.round(origCanvas.height*scale);
+      full.getContext('2d').drawImage(origCanvas,0,0,full.width,full.height);
+      var outC=document.createElement('canvas');
+      warp(full, outC, parseInt(strength.value,10)/100, currentZoom());
+      outC.toBlob(function(blob){
+        var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+        a.download=(fileName.replace(/\.[^.]+$/,'')||'photo')+'_補正済み.jpg'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+        statusEl.textContent='保存しました。写真アプリで確認してください。'; downloadBtn.disabled=false;
+      },'image/jpeg',0.92);
+    },60);
+  });
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+}
+</script>
+</body>
+</html>

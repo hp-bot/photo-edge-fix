@@ -1,0 +1,16 @@
+{
+  "name": "写真の端の伸び補正",
+  "short_name": "端の伸び補正",
+  "description": "広角写真の端で顔が横に伸びる現象を自然に戻すツール。写真は端末内だけで処理されます。",
+  "lang": "ja",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#f4f4f2",
+  "theme_color": "#0e7a6d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
